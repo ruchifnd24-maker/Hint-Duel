@@ -171,7 +171,7 @@
             </button>
           </div>
           <p class="mt-2 text-xs text-slate-400 leading-relaxed">
-            Your key is saved <strong class="text-slate-200">only in this browser’s localStorage</strong> and sent directly to Google’s Gemini API (<code class="text-sky-300">gemini-2.5-flash</code>). Leave blank to play completely offline with the built-in 48-question bank.
+            Your key is saved <strong class="text-slate-200">only in this browser’s localStorage</strong> and sent directly to Google’s Gemini API (<code class="text-sky-300">gemini-3.5-flash-lite</code>). Leave blank to play completely offline with the built-in 48-question bank.
           </p>
         </div>
 
@@ -884,7 +884,7 @@
 
     function loadApiKey() {
       try {
-        return localStorage.getItem(API_KEY_STORAGE_KEY) || '';
+        return (localStorage.getItem(API_KEY_STORAGE_KEY) || '').trim();
       } catch {
         return '';
       }
@@ -892,7 +892,8 @@
 
     function saveApiKey(key) {
       try {
-        if (key) localStorage.setItem(API_KEY_STORAGE_KEY, key.trim());
+        const trimmed = (key || '').trim();
+        if (trimmed) localStorage.setItem(API_KEY_STORAGE_KEY, trimmed);
         else localStorage.removeItem(API_KEY_STORAGE_KEY);
       } catch {}
     }
@@ -1029,7 +1030,7 @@
      * Gemini API (BYOK) Question Generator
      */
     async function fetchGeminiQuestions(apiKey, categories, totalCount, isTiebreaker = false) {
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
 
       const avoidList = [];
       for (const cat of categories) {
@@ -1163,7 +1164,7 @@
         dot.title = hasKey ? 'Gemini API Key Active' : 'Offline Bank Mode';
       }
       if (sub) {
-        sub.textContent = hasKey ? '3-2-1 Hints • AI Mode Ready' : '3-2-1 Hints • 48 Offline Questions';
+        sub.textContent = hasKey ? 'AI Live (gemini-3.5-flash-lite)' : '3-2-1 Hints • 48 Offline Questions';
       }
     }
 
@@ -1748,7 +1749,7 @@
       if (!banner) return;
       if (state.apiKey) {
         banner.className = 'p-3 rounded-xl border text-xs font-medium flex items-center gap-2 bg-emerald-500/10 border-emerald-500/30 text-emerald-300';
-        banner.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span><span>AI Mode Active — using your Gemini API key for fresh non-repeating questions.</span>';
+        banner.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span><span>AI Live (gemini-3.5-flash-lite) — using your Gemini API key for fresh non-repeating questions.</span>';
       } else {
         banner.className = 'p-3 rounded-xl border text-xs font-medium flex items-center gap-2 bg-slate-950/70 border-slate-800 text-slate-300';
         banner.innerHTML = '<span class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span><span>Offline Mode — using the 48 built-in trivia questions.</span>';
