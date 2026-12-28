@@ -1,0 +1,1835 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Hint Duel — 2-Player Trivia</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            slate: {
+              950: '#060a14',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Safe-area insets for notched mobile devices */
+    body {
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .animate-shake {
+      animation: shake 0.32s ease-in-out;
+    }
+    .animate-spin-slow {
+      animation: spin 0.9s linear infinite;
+    }
+
+    /* Custom range slider */
+    input[type="range"].duel-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 9999px;
+      background: rgba(148, 163, 184, 0.25);
+      outline: none;
+    }
+    input[type="range"].duel-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 3px solid #0f172a;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35);
+      cursor: pointer;
+    }
+    input[type="range"].duel-slider::-moz-range-thumb {
+      width: 26px;
+      height: 26px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 3px solid #0f172a;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen antialiased selection:bg-sky-500/30 selection:text-sky-200">
+  <!-- Ambient Background Glow -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden -z-10">
+    <div class="absolute -top-32 left-1/2 -translate-x-1/2 w-[140vw] h-[340px] rounded-full bg-sky-500/10 blur-3xl"></div>
+    <div class="absolute bottom-0 right-0 w-[90vw] h-[300px] rounded-full bg-indigo-500/10 blur-3xl"></div>
+  </div>
+
+  <div class="max-w-lg sm:max-w-2xl lg:max-w-4xl mx-auto px-4 sm:px-6 py-4 sm:py-8">
+    <!-- Persistent Top Header -->
+    <header class="flex items-center justify-between gap-2 pb-4 border-b border-slate-800/90">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-950/60 shrink-0">
+          <svg class="w-5 h-5 sm:w-6 sm:h-6 text-slate-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L15 8.5L22 9.3L17 14.1L18.3 21L12 17.6L5.7 21L7 14.1L2 9.3L9 8.5L12 2Z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white truncate">Hint Duel</h1>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0">2P</span>
+          </div>
+          <p id="header-subtitle" class="text-xs sm:text-sm text-slate-400 truncate">3-2-1 Escalating Hints • Offline + AI</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btn-settings" type="button" class="px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 flex items-center gap-1.5 transition cursor-pointer" aria-label="Settings">
+          <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+          <span class="hidden sm:inline">Settings</span>
+          <span id="api-dot" class="w-2 h-2 rounded-full bg-slate-600" title="Offline Mode"></span>
+        </button>
+        <button id="btn-rules" type="button" class="px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 transition cursor-pointer">
+          Rules
+        </button>
+        <button id="btn-home" type="button" class="hidden px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 transition cursor-pointer">
+          Setup
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Dynamic View -->
+    <main id="app" class="mt-5 sm:mt-6"></main>
+  </div>
+
+  <!-- BYOK Settings Drawer / Modal -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl p-6 animate-fade-up">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <h2 class="text-lg font-bold text-white">AI Settings (BYOK)</h2>
+          <p class="text-xs text-slate-400">Bring Your Own Google Gemini API Key</p>
+        </div>
+        <button id="btn-close-settings" type="button" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer" aria-label="Close">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <div class="mt-4 space-y-4">
+        <div id="settings-status-banner" class="p-3 rounded-xl border text-xs font-medium flex items-center gap-2">
+          <!-- populated by JS -->
+        </div>
+
+        <div>
+          <label for="input-api-key" class="block text-xs font-semibold text-slate-300 mb-1.5">Google Gemini API Key</label>
+          <div class="relative">
+            <input
+              id="input-api-key"
+              type="password"
+              autocomplete="off"
+              placeholder="AIzaSy..."
+              class="w-full px-4 py-3 pr-20 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-sky-400"
+            />
+            <button id="btn-toggle-key-vis" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white bg-slate-800 cursor-pointer">
+              Show
+            </button>
+          </div>
+          <p class="mt-2 text-xs text-slate-400 leading-relaxed">
+            Your key is saved <strong class="text-slate-200">only in this browser’s localStorage</strong> and sent directly to Google’s Gemini API (<code class="text-sky-300">gemini-2.5-flash</code>). Leave blank to play completely offline with the built-in 48-question bank.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button id="btn-clear-key" type="button" class="py-3 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 transition cursor-pointer">
+            Clear Key
+          </button>
+          <button id="btn-save-key" type="button" class="py-3 rounded-xl text-sm font-bold bg-sky-400 hover:bg-sky-300 text-slate-950 transition cursor-pointer">
+            Save Key
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules & Scoring Modal -->
+  <div id="rules-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl p-6 animate-fade-up">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h2 class="text-lg font-bold text-white">How to Play & Scoring</h2>
+        <button id="btn-close-rules" type="button" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer" aria-label="Close">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="mt-4 space-y-3 text-sm text-slate-300">
+        <p>Players take turns answering. Wrong guesses automatically unlock the next hint tier, or tap <strong class="text-white">Show Hint</strong> anytime.</p>
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between">
+            <span>No hints</span>
+            <span class="font-bold text-emerald-400">10 pts</span>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between">
+            <span>Hint 1 (3 clues)</span>
+            <span class="font-bold text-sky-400">7 pts</span>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between">
+            <span>Hint 2 (2 clues)</span>
+            <span class="font-bold text-amber-400">4 pts</span>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between">
+            <span>Hint 3 (1 clue)</span>
+            <span class="font-bold text-purple-400">2 pts</span>
+          </div>
+        </div>
+        <p class="text-xs text-slate-400 pt-1">
+          Flexible matching strips descriptor words (canal, river, ocean, etc.), accepts short aliases (e.g. <strong class="text-slate-200">"Panama"</strong> for <strong class="text-slate-200">"Panama Canal"</strong>), and forgives minor typos (e.g. <strong class="text-slate-200">"Panma"</strong>).
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal for Reset History -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl p-6 animate-fade-up">
+      <h2 class="text-lg font-bold text-white">Reset Seen History?</h2>
+      <p class="mt-2 text-sm text-slate-400">This clears all saved question history on this device so previously played questions can appear again.</p>
+      <div class="mt-5 grid grid-cols-2 gap-3">
+        <button id="btn-cancel-reset" type="button" class="py-3 rounded-xl font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer">
+          Cancel
+        </button>
+        <button id="btn-confirm-reset" type="button" class="py-3 rounded-xl font-bold bg-rose-500 hover:bg-rose-400 text-white transition cursor-pointer">
+          Reset All
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] hidden px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs sm:text-sm font-semibold shadow-2xl"></div>
+
+  <script>
+    /**
+     * Constants & Storage Keys
+     */
+    const SEEN_STORAGE_KEY = 'hint_duel_seen_v2';
+    const API_KEY_STORAGE_KEY = 'hint_duel_gemini_api_key_v1';
+    const SETTINGS_STORAGE_KEY = 'hint_duel_settings_v1';
+
+    const CATEGORIES = [
+      'Geography & Landmarks',
+      'Science & Inventions',
+      'History & Culture',
+      'Arts & Literature',
+      'Astronomy & Space',
+      'World Mythology & Technology',
+    ];
+
+    /**
+     * Expanded Built-in Offline Question Bank (48 Questions: 8 per category)
+     */
+    const OFFLINE_BANK = [
+      // 1. Geography & Landmarks (8)
+      {
+        id: 'geo-1',
+        category: 'Geography & Landmarks',
+        question: 'Which artificial waterway connects the Atlantic Ocean to the Pacific Ocean across Central America?',
+        answer: 'Panama Canal',
+        aliases: ['panama', 'panama canal'],
+        hints: {
+          1: ['Uses a system of locks to lift ships through Gatun Lake.', 'Saves vessels from sailing around Cape Horn.', 'Officially opened in 1914.'],
+          2: ['Cuts across a Central American isthmus country.', 'Shares its name with the nation it crosses.'],
+          3: ['Starts with Pa...'],
+        },
+      },
+      {
+        id: 'geo-2',
+        category: 'Geography & Landmarks',
+        question: 'Which sovereign nation has the longest continuous coastline of any country in the world?',
+        answer: 'Canada',
+        aliases: ['canada'],
+        hints: {
+          1: ['Spans six time zones across North America.', 'Includes a vast Arctic archipelago.', 'Official languages are English and French.'],
+          2: ['Shares the longest land border in the world.', 'Flag features a red maple leaf.'],
+          3: ['Capital is Ottawa (starts with Ca...).'],
+        },
+      },
+      {
+        id: 'geo-3',
+        category: 'Geography & Landmarks',
+        question: 'Which European river flows through or borders the most countries in the world?',
+        answer: 'Danube',
+        aliases: ['danube', 'danube river'],
+        hints: {
+          1: ['Empties into the Black Sea.', 'Basin touches nearly twenty nations.', 'Inspired a famous waltz by Johann Strauss II.'],
+          2: ['Flows past Vienna, Bratislava, Budapest, and Belgrade.', 'Begins in Germany’s Black Forest.'],
+          3: ['Starts with Da...'],
+        },
+      },
+      {
+        id: 'geo-4',
+        category: 'Geography & Landmarks',
+        question: 'Which ancient rose-red city in southern Jordan is famous for rock-cut architecture like Al-Khazneh?',
+        answer: 'Petra',
+        aliases: ['petra'],
+        hints: {
+          1: ['Capital of the ancient Nabataean Kingdom.', 'Accessed through a narrow canyon called the Siq.', 'Featured in Indiana Jones and the Last Crusade.'],
+          2: ['One of the New Seven Wonders of the World.', 'Located in Jordan.'],
+          3: ['Five letters starting with Pe...'],
+        },
+      },
+      {
+        id: 'geo-5',
+        category: 'Geography & Landmarks',
+        question: 'Which desert in northern Chile is considered the driest non-polar desert on Earth?',
+        answer: 'Atacama Desert',
+        aliases: ['atacama', 'atacama desert'],
+        hints: {
+          1: ['Lies between the Andes and the Pacific Ocean.', 'Popular for astronomical observatories due to clear skies.', 'Some weather stations there have never recorded rain.'],
+          2: ['Located in South America, mostly in Chile.', 'Known for salt flats and copper mines.'],
+          3: ['Starts with At...'],
+        },
+      },
+      {
+        id: 'geo-6',
+        category: 'Geography & Landmarks',
+        question: 'Which strait separates Spain in Europe from Morocco in Africa?',
+        answer: 'Strait of Gibraltar',
+        aliases: ['gibraltar', 'strait of gibraltar'],
+        hints: {
+          1: ['Connects the Atlantic Ocean to the Mediterranean Sea.', 'Known in antiquity as the Pillars of Hercules.', 'Only about 13 km wide at its narrowest point.'],
+          2: ['Features a famous British Overseas Territory rock.', 'Borders southern Spain.'],
+          3: ['Starts with Gi...'],
+        },
+      },
+      {
+        id: 'geo-7',
+        category: 'Geography & Landmarks',
+        question: 'What is the largest hot desert in the world?',
+        answer: 'Sahara Desert',
+        aliases: ['sahara', 'sahara desert'],
+        hints: {
+          1: ['Spans across 11 countries in North Africa.', 'Covers roughly the same area as the United States.', 'Name comes from the Arabic word for desert.'],
+          2: ['Includes the Atlas Mountains edge and Nile valley border.', 'Home to the Tuareg people.'],
+          3: ['Starts with Sa...'],
+        },
+      },
+      {
+        id: 'geo-8',
+        category: 'Geography & Landmarks',
+        question: 'Which South American country is home to both the Amazon rainforest edge and the Uyuni salt flat?',
+        answer: 'Bolivia',
+        aliases: ['bolivia'],
+        hints: {
+          1: ['Landlocked nation in central South America.', 'Has two capital cities: Sucre and La Paz.', 'Named after liberator Simón Bolívar.'],
+          2: ['Neighbors Peru, Chile, Argentina, Paraguay, and Brazil.', 'Contains part of Lake Titicaca.'],
+          3: ['Starts with Bo...'],
+        },
+      },
+
+      // 2. Science & Inventions (8)
+      {
+        id: 'sci-1',
+        category: 'Science & Inventions',
+        question: 'Which chemical element has the symbol W, derived from its older name wolfram?',
+        answer: 'Tungsten',
+        aliases: ['tungsten', 'wolfram'],
+        hints: {
+          1: ['Has the highest melting point of all pure metals.', 'Used in incandescent light bulb filaments.', 'Atomic number is 74.'],
+          2: ['Name comes from Swedish meaning "heavy stone".', 'A very dense transition metal.'],
+          3: ['Starts with Tu...'],
+        },
+      },
+      {
+        id: 'sci-2',
+        category: 'Science & Inventions',
+        question: 'What is the most abundant gas in Earth’s atmosphere?',
+        answer: 'Nitrogen',
+        aliases: ['nitrogen', 'n2'],
+        hints: {
+          1: ['Makes up roughly 78% of dry air.', 'Far more abundant in air than oxygen.', 'Essential to amino acids and DNA.'],
+          2: ['Chemical symbol is N.', 'Liquid form is used in cryogenics.'],
+          3: ['Starts with Ni...'],
+        },
+      },
+      {
+        id: 'sci-3',
+        category: 'Science & Inventions',
+        question: 'Which Scottish bacteriologist discovered penicillin in 1928?',
+        answer: 'Alexander Fleming',
+        aliases: ['fleming', 'alexander fleming'],
+        hints: {
+          1: ['Noticed mold contaminating a Petri dish in his lab.', 'Shared the 1945 Nobel Prize in Medicine.', 'The mold belonged to genus Penicillium.'],
+          2: ['Worked at St Mary’s Hospital in London.', 'Knighted in 1944.'],
+          3: ['Surname starts with Fl...'],
+        },
+      },
+      {
+        id: 'sci-4',
+        category: 'Science & Inventions',
+        question: 'Who invented the movable-type printing press in Europe around 1440?',
+        answer: 'Johannes Gutenberg',
+        aliases: ['gutenberg', 'johannes gutenberg'],
+        hints: {
+          1: ['Worked in Mainz, Germany.', 'Famous for printing a 42-line Latin Bible.', 'Combined oil-based ink with a wooden screw press.'],
+          2: ['Sparked the European Printing Revolution.', 'A famous free e-book project bears his name.'],
+          3: ['Surname starts with Gu...'],
+        },
+      },
+      {
+        id: 'sci-5',
+        category: 'Science & Inventions',
+        question: 'What SI unit is used to measure electrical resistance?',
+        answer: 'Ohm',
+        aliases: ['ohm', 'ohms'],
+        hints: {
+          1: ['Represented by the Greek capital letter Omega (Ω).', 'Named after a German physicist who formulated V = IR.', 'One volt per ampere equals one of these.'],
+          2: ['Short three-letter word.', 'Measures opposition to electric current.'],
+          3: ['Sounds like a meditation chant: O_m.'],
+        },
+      },
+      {
+        id: 'sci-6',
+        category: 'Science & Inventions',
+        question: 'Which scientist developed the first successful polio vaccine in the 1950s?',
+        answer: 'Jonas Salk',
+        aliases: ['salk', 'jonas salk'],
+        hints: {
+          1: ['Used an inactivated (killed) poliovirus.', 'Refused to patent the vaccine to maximize access.', 'Tested it on himself and his family.'],
+          2: ['American virologist born in New York.', 'Founded an institute in La Jolla, California.'],
+          3: ['Surname is four letters: Sa...'],
+        },
+      },
+      {
+        id: 'sci-7',
+        category: 'Science & Inventions',
+        question: 'Which noble gas has the atomic number 2 and is the second-lightest element in the universe?',
+        answer: 'Helium',
+        aliases: ['helium', 'he'],
+        hints: {
+          1: ['First detected in the Sun’s spectrum before on Earth.', 'Used to cool superconducting magnets in MRI machines.', 'Inert and non-flammable.'],
+          2: ['Makes party balloons float.', 'Symbol is He.'],
+          3: ['Starts with He...'],
+        },
+      },
+      {
+        id: 'sci-8',
+        category: 'Science & Inventions',
+        question: 'Which organ in the human body produces insulin to regulate blood sugar?',
+        answer: 'Pancreas',
+        aliases: ['pancreas'],
+        hints: {
+          1: ['Located behind the stomach.', 'Contains the Islets of Langerhans.', 'Has both endocrine and exocrine roles.'],
+          2: ['Releases digestive enzymes as well as hormones.', 'Crucial in diabetes research.'],
+          3: ['Starts with Pa...'],
+        },
+      },
+
+      // 3. History & Culture (8)
+      {
+        id: 'his-1',
+        category: 'History & Culture',
+        question: 'Which pre-Columbian civilization built Machu Picchu in the Andes during the 15th century?',
+        answer: 'Inca',
+        aliases: ['inca', 'incas', 'inca empire'],
+        hints: {
+          1: ['Capital was Cusco in modern-day Peru.', 'Used knotted strings called quipu for records.', 'Spoke Quechua.'],
+          2: ['Stretched along the Pacific coast of South America.', 'Conquered by Francisco Pizarro in the 1530s.'],
+          3: ['Four letters starting with I...'],
+        },
+      },
+      {
+        id: 'his-2',
+        category: 'History & Culture',
+        question: 'Which 1215 English charter established that even the monarch is subject to the law?',
+        answer: 'Magna Carta',
+        aliases: ['magna carta'],
+        hints: {
+          1: ['Sealed at Runnymede near Windsor.', 'King John agreed to it under pressure from barons.', 'Latin name translates to "Great Charter".'],
+          2: ['Signed in early 13th-century England.', 'Influenced constitutional law worldwide.'],
+          3: ['Two words: Ma... Ca...'],
+        },
+      },
+      {
+        id: 'his-3',
+        category: 'History & Culture',
+        question: 'In which year did the Berlin Wall fall?',
+        answer: '1989',
+        aliases: ['1989'],
+        hints: {
+          1: ['Occurred in November of that year.', 'Preceded German reunification by less than a year.', 'Marked a turning point in the Cold War.'],
+          2: ['Final year of the 1980s.', 'Two years before the Soviet Union dissolved.'],
+          3: ['Four-digit year: 198_.'],
+        },
+      },
+      {
+        id: 'his-4',
+        category: 'History & Culture',
+        question: 'Which ancient stone slab discovered in 1799 helped scholars decipher Egyptian hieroglyphs?',
+        answer: 'Rosetta Stone',
+        aliases: ['rosetta', 'rosetta stone'],
+        hints: {
+          1: ['Inscribed with the same decree in three scripts.', 'Features Greek, Demotic, and Hieroglyphic text.', 'Currently housed in the British Museum.'],
+          2: ['Jean-François Champollion cracked its code in 1822.', 'Shares its name with a language-learning app.'],
+          3: ['Two words: Ro... St...'],
+        },
+      },
+      {
+        id: 'his-5',
+        category: 'History & Culture',
+        question: 'Which Japanese art of paper folding translates literally to "folding paper"?',
+        answer: 'Origami',
+        aliases: ['origami'],
+        hints: {
+          1: ['Traditionally uses a single square sheet without cuts or glue.', 'Popular models include the paper crane.', 'From Japanese words "ori" and "kami".'],
+          2: ['Practiced worldwide for art and engineering.', 'Used to design compact solar arrays.'],
+          3: ['Starts with Ori...'],
+        },
+      },
+      {
+        id: 'his-6',
+        category: 'History & Culture',
+        question: 'Which empire was ruled by Suleiman the Magnificent in the 16th century?',
+        answer: 'Ottoman Empire',
+        aliases: ['ottoman', 'ottomans', 'ottoman empire'],
+        hints: {
+          1: ['Centered around Constantinople (modern Istanbul).', 'Controlled Southeast Europe, Western Asia, and North Africa.', 'Dissolved after World War I.'],
+          2: ['Preceded the Republic of Turkey.', 'Famous for its Janissary corps.'],
+          3: ['Starts with Ot...'],
+        },
+      },
+      {
+        id: 'his-7',
+        category: 'History & Culture',
+        question: 'Who was the first woman to win a Nobel Prize, and the only person to win in two different scientific fields?',
+        answer: 'Marie Curie',
+        aliases: ['marie curie', 'curie'],
+        hints: {
+          1: ['Coined the term "radioactivity".', 'Discovered polonium and radium.', 'Won in Physics (1903) and Chemistry (1911).'],
+          2: ['Polish-born physicist who worked in Paris.', 'Worked alongside her husband Pierre.'],
+          3: ['Last name starts with Cu...'],
+        },
+      },
+      {
+        id: 'his-8',
+        category: 'History & Culture',
+        question: 'Which ancient trade network connected China with the Mediterranean world for centuries?',
+        answer: 'Silk Road',
+        aliases: ['silk road', 'silk route'],
+        hints: {
+          1: ['Facilitated exchange of spices, paper, gunpowder, and ideas.', 'Caravans crossed deserts and mountain passes like the Pamirs.', 'Named after a prized Chinese fabric.'],
+          2: ['Traveled by merchants including Marco Polo.', 'Two-word name.'],
+          3: ['Starts with Si... Ro...'],
+        },
+      },
+
+      // 4. Arts & Literature (8)
+      {
+        id: 'art-1',
+        category: 'Arts & Literature',
+        question: 'Which English playwright wrote Macbeth, Othello, and The Tempest?',
+        answer: 'William Shakespeare',
+        aliases: ['shakespeare', 'william shakespeare'],
+        hints: {
+          1: ['Associated with London’s Globe Theatre.', 'Wrote 154 sonnets.', 'Born in Stratford-upon-Avon.'],
+          2: ['Known as the Bard of Avon.', 'Authored tragedies, comedies, and histories.'],
+          3: ['Surname starts with Sh...'],
+        },
+      },
+      {
+        id: 'art-2',
+        category: 'Arts & Literature',
+        question: 'Who painted The Starry Night in 1889?',
+        answer: 'Vincent van Gogh',
+        aliases: ['van gogh', 'vincent van gogh', 'vangogh'],
+        hints: {
+          1: ['Dutch Post-Impressionist painter.', 'Known for swirling impasto brushstrokes.', 'Painted while staying in Saint-Rémy-de-Provence.'],
+          2: ['Hangs in New York’s MoMA.', 'Famous for painting sunflowers.'],
+          3: ['Last name is van Go...'],
+        },
+      },
+      {
+        id: 'art-3',
+        category: 'Arts & Literature',
+        question: 'Which Spanish novelist created Don Quixote?',
+        answer: 'Miguel de Cervantes',
+        aliases: ['cervantes', 'miguel de cervantes'],
+        hints: {
+          1: ['Published in two parts in 1605 and 1615.', 'Considered a foundational modern novel.', 'Hero tilts at windmills alongside Sancho Panza.'],
+          2: ['Writer of Spain’s Golden Age.', 'Surname begins with C.'],
+          3: ['Starts with Ce...'],
+        },
+      },
+      {
+        id: 'art-4',
+        category: 'Arts & Literature',
+        question: 'Which author wrote the dystopian novel 1984 and the novella Animal Farm?',
+        answer: 'George Orwell',
+        aliases: ['orwell', 'george orwell'],
+        hints: {
+          1: ['Pen name of Eric Arthur Blair.', 'Introduced the phrase "Big Brother".', 'Also wrote Homage to Catalonia.'],
+          2: ['English novelist and essayist.', 'Coined terms like "doublethink" and "Newspeak".'],
+          3: ['Surname starts with Or...'],
+        },
+      },
+      {
+        id: 'art-5',
+        category: 'Arts & Literature',
+        question: 'Which Norwegian painter created the iconic expressionist work The Scream?',
+        answer: 'Edvard Munch',
+        aliases: ['munch', 'edvard munch'],
+        hints: {
+          1: ['Created four versions between 1893 and 1910.', 'Shows a figure on a bridge beneath a blood-red sky.', 'Major museum in Oslo is dedicated to him.'],
+          2: ['Expressionist pioneer from Norway.', 'Short four-letter surname.'],
+          3: ['Starts with Mu...'],
+        },
+      },
+      {
+        id: 'art-6',
+        category: 'Arts & Literature',
+        question: 'Which German composer wrote his famous Ninth Symphony after becoming completely deaf?',
+        answer: 'Ludwig van Beethoven',
+        aliases: ['beethoven', 'ludwig van beethoven'],
+        hints: {
+          1: ['Includes the choral "Ode to Joy" finale.', 'Bridged the Classical and Romantic eras.', 'Also composed the Moonlight Sonata.'],
+          2: ['Born in Bonn, lived most of his life in Vienna.', 'Wrote 9 symphonies total.'],
+          3: ['Starts with Bee...'],
+        },
+      },
+      {
+        id: 'art-7',
+        category: 'Arts & Literature',
+        question: 'Who wrote the 1818 gothic novel Frankenstein; or, The Modern Prometheus?',
+        answer: 'Mary Shelley',
+        aliases: ['mary shelley', 'shelley'],
+        hints: {
+          1: ['Conceived the story during a rainy summer at Lake Geneva.', 'Daughter of Mary Wollstonecraft.', 'Written when she was just 18 years old.'],
+          2: ['English novelist married to a Romantic poet.', 'Last name starts with S.'],
+          3: ['Mary Sh...'],
+        },
+      },
+      {
+        id: 'art-8',
+        category: 'Arts & Literature',
+        question: 'Which French author wrote The Count of Monte Cristo and The Three Musketeers?',
+        answer: 'Alexandre Dumas',
+        aliases: ['dumas', 'alexandre dumas'],
+        hints: {
+          1: ['Born in France in 1802.', 'Famous for historical adventure novels.', 'His son had the same name and wrote Camille.'],
+          2: ['Created Edmond Dantès and d’Artagnan.', 'Five-letter surname.'],
+          3: ['Starts with Du...'],
+        },
+      },
+
+      // 5. Astronomy & Space (8)
+      {
+        id: 'ast-1',
+        category: 'Astronomy & Space',
+        question: 'Which planet in our solar system has the shortest day (~10 hours)?',
+        answer: 'Jupiter',
+        aliases: ['jupiter'],
+        hints: {
+          1: ['A gas giant with no solid surface.', 'Strongest gravity of any planet in our system.', 'Home to the Great Red Spot.'],
+          2: ['Largest planet in our solar system.', 'Moons include Europa, Io, and Ganymede.'],
+          3: ['Starts with Ju...'],
+        },
+      },
+      {
+        id: 'ast-2',
+        category: 'Astronomy & Space',
+        question: 'What is NASA’s flagship infrared space telescope launched on Christmas Day 2021?',
+        answer: 'James Webb Space Telescope',
+        aliases: ['james webb', 'jwst', 'webb', 'james webb telescope'],
+        hints: {
+          1: ['Orbits near the Sun-Earth L2 point.', 'Features a 6.5m gold-coated beryllium mirror.', 'Successor to the Hubble Space Telescope.'],
+          2: ['Known by the acronym JWST.', 'Named after a former NASA administrator.'],
+          3: ['Starts with James We...'],
+        },
+      },
+      {
+        id: 'ast-3',
+        category: 'Astronomy & Space',
+        question: 'Which planet is known as the "Morning Star" and is the hottest planet in our solar system?',
+        answer: 'Venus',
+        aliases: ['venus'],
+        hints: {
+          1: ['Surface temperatures exceed 460°C due to a runaway greenhouse effect.', 'Rotates backwards (retrograde) compared to most planets.', 'Thick clouds of sulfuric acid.'],
+          2: ['Second planet from the Sun.', 'Named after the Roman goddess of love.'],
+          3: ['Starts with Ve...'],
+        },
+      },
+      {
+        id: 'ast-4',
+        category: 'Astronomy & Space',
+        question: 'What is the largest volcano in our solar system, located on Mars?',
+        answer: 'Olympus Mons',
+        aliases: ['olympus mons', 'olympus'],
+        hints: {
+          1: ['Roughly three times the height of Mount Everest.', 'A massive shield volcano in the Tharsis region.', 'About 600 km wide at its base.'],
+          2: ['Located on the Red Planet.', 'Shares its first word with a famous Greek mountain.'],
+          3: ['Two words: Ol... Mo...'],
+        },
+      },
+      {
+        id: 'ast-5',
+        category: 'Astronomy & Space',
+        question: 'What is the nearest major spiral galaxy to our own Milky Way?',
+        answer: 'Andromeda Galaxy',
+        aliases: ['andromeda', 'andromeda galaxy', 'm31'],
+        hints: {
+          1: ['Located roughly 2.5 million light-years away.', 'Cataloged as Messier 31 (M31).', 'Predicted to merge with the Milky Way in ~4.5 billion years.'],
+          2: ['Visible to the naked eye from dark skies.', 'Named after a mythological princess.'],
+          3: ['Starts with An...'],
+        },
+      },
+      {
+        id: 'ast-6',
+        category: 'Astronomy & Space',
+        question: 'Which Saturn moon is larger than Mercury and has a thick nitrogen-rich atmosphere?',
+        answer: 'Titan',
+        aliases: ['titan'],
+        hints: {
+          1: ['Has liquid methane and ethane lakes on its surface.', 'Visited by the Huygens lander in 2005.', 'Discovered by Christiaan Huygens in 1655.'],
+          2: ['Largest moon of Saturn.', 'Named after the giant deities of Greek myth.'],
+          3: ['Five letters: Ti...'],
+        },
+      },
+      {
+        id: 'ast-7',
+        category: 'Astronomy & Space',
+        question: 'What was the name of the first artificial Earth satellite, launched by the Soviet Union in 1957?',
+        answer: 'Sputnik',
+        aliases: ['sputnik', 'sputnik 1'],
+        hints: {
+          1: ['Orbited Earth for three weeks emitting radio beeps.', 'Triggered the Space Race.', 'A polished metal sphere with four radio antennas.'],
+          2: ['Russian word meaning "fellow traveler".', 'Launched on October 4, 1957.'],
+          3: ['Starts with Sp...'],
+        },
+      },
+      {
+        id: 'ast-8',
+        category: 'Astronomy & Space',
+        question: 'What is the boundary around a black hole beyond which not even light can escape?',
+        answer: 'Event Horizon',
+        aliases: ['event horizon'],
+        hints: {
+          1: ['Defines the black hole’s Schwarzschild radius for non-rotating holes.', 'Featured in the first direct black hole image (M87*).', 'A point of no return for matter and radiation.'],
+          2: ['Two-word astrophysics term.', 'Also the name of a 1997 sci-fi film.'],
+          3: ['Ev... Ho...'],
+        },
+      },
+
+      // 6. World Mythology & Technology (8)
+      {
+        id: 'myt-1',
+        category: 'World Mythology & Technology',
+        question: 'In Greek mythology, which Titan stole fire from the gods and gave it to humanity?',
+        answer: 'Prometheus',
+        aliases: ['prometheus'],
+        hints: {
+          1: ['Name literally translates to "forethought".', 'Brother of Epimetheus.', 'Chained to a rock in the Caucasus by Zeus.'],
+          2: ['An eagle ate his liver daily until Heracles freed him.', 'Credited with shaping humans from clay.'],
+          3: ['Starts with Prom...'],
+        },
+      },
+      {
+        id: 'myt-2',
+        category: 'World Mythology & Technology',
+        question: 'Which open-source operating system kernel was first released by Linus Torvalds in 1991?',
+        answer: 'Linux',
+        aliases: ['linux'],
+        hints: {
+          1: ['Powers most web servers and supercomputers.', 'Mascot is a penguin named Tux.', 'Distributions include Ubuntu, Fedora, and Debian.'],
+          2: ['Often paired with GNU tools.', 'Blend of "Linus" and "Unix".'],
+          3: ['Five letters: Li...'],
+        },
+      },
+      {
+        id: 'myt-3',
+        category: 'World Mythology & Technology',
+        question: 'In Norse mythology, what is the name of the hammer wielded by Thor?',
+        answer: 'Mjolnir',
+        aliases: ['mjolnir', 'mjollnir'],
+        hints: {
+          1: ['Forged by the dwarven brothers Brokkr and Eitri.', 'Has a famously short handle.', 'Can level mountains and returns when thrown.'],
+          2: ['Weapon of the Norse god of thunder.', 'Starts with an unusual consonant pair.'],
+          3: ['Starts with Mj...'],
+        },
+      },
+      {
+        id: 'myt-4',
+        category: 'World Mythology & Technology',
+        question: 'Who is widely credited as the inventor of the World Wide Web in 1989?',
+        answer: 'Tim Berners-Lee',
+        aliases: ['tim berners lee', 'berners lee', 'tim berners-lee'],
+        hints: {
+          1: ['Developed it while working at CERN in Switzerland.', 'Created HTML, HTTP, and the first web browser.', 'Knighted by Queen Elizabeth II in 2004.'],
+          2: ['British computer scientist.', 'Also directs the W3C.'],
+          3: ['Last name is hyphenated: Ber...'],
+        },
+      },
+      {
+        id: 'myt-5',
+        category: 'World Mythology & Technology',
+        question: 'In Egyptian mythology, which jackal-headed god presided over mummification and the afterlife?',
+        answer: 'Anubis',
+        aliases: ['anubis'],
+        hints: {
+          1: ['Weighed the hearts of the dead against the feather of Ma’at.', 'Often depicted with black skin symbolizing rebirth.', 'Protector of tombs.'],
+          2: ['Canine-headed deity of ancient Egypt.', 'Six letters long.'],
+          3: ['Starts with An...'],
+        },
+      },
+      {
+        id: 'myt-6',
+        category: 'World Mythology & Technology',
+        question: 'What does the acronym "HTTP" stand for in web addresses?',
+        answer: 'Hypertext Transfer Protocol',
+        aliases: ['hypertext transfer protocol', 'http'],
+        hints: {
+          1: ['The foundation of data communication for the World Wide Web.', 'Its encrypted version adds an "S" at the end.', 'Operates at the application layer.'],
+          2: ['Three words starting with H, T, P.', 'Used alongside URLs.'],
+          3: ['Hyper... Trans... Proto...'],
+        },
+      },
+      {
+        id: 'myt-7',
+        category: 'World Mythology & Technology',
+        question: 'Which Greek mathematician and programmer forerunner Ada Lovelace is famous for writing the first algorithm for whose machine?',
+        answer: 'Charles Babbage',
+        aliases: ['babbage', 'charles babbage'],
+        hints: {
+          1: ['Designed the mechanical Analytical Engine.', 'Also designed the Difference Engine.', 'Often called the "father of the computer".'],
+          2: ['19th-century English polymath and inventor.', 'Surname starts with B.'],
+          3: ['Charles Ba...'],
+        },
+      },
+      {
+        id: 'myt-8',
+        category: 'World Mythology & Technology',
+        question: 'In Greek mythology, who built the Labyrinth on Crete to imprison the Minotaur?',
+        answer: 'Daedalus',
+        aliases: ['daedalus'],
+        hints: {
+          1: ['Father of Icarus.', 'Crafted wings of feathers and wax to escape King Minos.', 'Master craftsman and inventor.'],
+          2: ['Warns his son not to fly too close to the sun.', 'Eight letters starting with D.'],
+          3: ['Starts with Da...'],
+        },
+      },
+    ];
+
+    /**
+     * Storage Helpers (localStorage)
+     */
+    function loadSeenHistory() {
+      try {
+        const raw = localStorage.getItem(SEEN_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        const result = {};
+        for (const cat of CATEGORIES) {
+          result[cat] = {
+            ids: Array.isArray(parsed?.[cat]?.ids) ? parsed[cat].ids : [],
+            answers: Array.isArray(parsed?.[cat]?.answers) ? parsed[cat].answers : [],
+          };
+        }
+        return result;
+      } catch {
+        const fresh = {};
+        for (const cat of CATEGORIES) fresh[cat] = { ids: [], answers: [] };
+        return fresh;
+      }
+    }
+
+    function saveSeenHistory(history) {
+      try {
+        localStorage.setItem(SEEN_STORAGE_KEY, JSON.stringify(history));
+      } catch {
+        // Ignore storage quota errors gracefully
+      }
+    }
+
+    function loadApiKey() {
+      try {
+        return localStorage.getItem(API_KEY_STORAGE_KEY) || '';
+      } catch {
+        return '';
+      }
+    }
+
+    function saveApiKey(key) {
+      try {
+        if (key) localStorage.setItem(API_KEY_STORAGE_KEY, key.trim());
+        else localStorage.removeItem(API_KEY_STORAGE_KEY);
+      } catch {}
+    }
+
+    function loadSavedSettings() {
+      try {
+        const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch {
+        return null;
+      }
+    }
+
+    function persistSettings() {
+      try {
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(state.settings));
+      } catch {}
+    }
+
+    function markQuestionSeen(q) {
+      const cat = q.category;
+      if (!state.seenHistory[cat]) state.seenHistory[cat] = { ids: [], answers: [] };
+      const id = q.id || normalizeText(q.question, false).slice(0, 48);
+      const normAns = normalizeText(q.answer, true);
+      if (id && !state.seenHistory[cat].ids.includes(id)) {
+        state.seenHistory[cat].ids.push(id);
+      }
+      if (normAns && !state.seenHistory[cat].answers.includes(normAns)) {
+        state.seenHistory[cat].answers.push(normAns);
+      }
+      saveSeenHistory(state.seenHistory);
+    }
+
+    function getSeenCount(cat) {
+      return state.seenHistory[cat]?.answers?.length || 0;
+    }
+
+    function getTotalSeenCount() {
+      return CATEGORIES.reduce((sum, cat) => sum + getSeenCount(cat), 0);
+    }
+
+    /**
+     * Text Normalization & Fuzzy Matching
+     */
+    const DESCRIPTOR_WORDS = /\b(the|a|an|canal|river|ocean|sea|mountain|mountains|desert|empire|lake|city|island)\b/g;
+
+    function normalizeText(str, stripDescriptors = false) {
+      let cleaned = String(str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ');
+      cleaned = stripDescriptors
+        ? cleaned.replace(DESCRIPTOR_WORDS, ' ')
+        : cleaned.replace(/\b(the|a|an)\b/g, ' ');
+      return cleaned.replace(/\s+/g, ' ').trim();
+    }
+
+    function levenshtein(a, b) {
+      const m = a.length;
+      const n = b.length;
+      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return dp[m][n];
+    }
+
+    function isAnswerMatch(guess, question) {
+      const gExact = normalizeText(guess, false);
+      const gCore = normalizeText(guess, true);
+      if (!gExact && !gCore) return false;
+
+      const candidates = new Set();
+      for (const raw of [question.answer, ...(question.aliases || [])]) {
+        const cExact = normalizeText(raw, false);
+        const cCore = normalizeText(raw, true);
+        if (cExact) candidates.add(cExact);
+        if (cCore) candidates.add(cCore);
+      }
+
+      const targets = [gExact, gCore].filter(Boolean);
+      for (const c of candidates) {
+        for (const t of targets) {
+          if (t === c) return true;
+          const maxDist = c.length >= 9 ? 2 : c.length >= 4 ? 1 : 0;
+          if (levenshtein(t, c) <= maxDist) return true;
+        }
+      }
+      return false;
+    }
+
+    function getPointsForHints(hintsUnlocked) {
+      if (hintsUnlocked === 0) return 10;
+      if (hintsUnlocked === 1) return 7;
+      if (hintsUnlocked === 2) return 4;
+      return 2;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    /**
+     * Gemini API (BYOK) Question Generator
+     */
+    async function fetchGeminiQuestions(apiKey, categories, totalCount, isTiebreaker = false) {
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      const avoidList = [];
+      for (const cat of categories) {
+        const seen = state.seenHistory[cat]?.answers || [];
+        avoidList.push(...seen.slice(-40));
+      }
+
+      const prompt = [
+        `Generate exactly ${totalCount} unique, accurate general knowledge trivia questions for a 2-player game.`,
+        `Spread them evenly across these categories: ${categories.join(', ')}.`,
+        isTiebreaker ? 'Make these challenging sudden-death tiebreaker questions.' : 'Keep difficulty varied from medium to challenging.',
+        avoidList.length > 0 ? `DO NOT repeat any of these previously seen answers or topics: ${avoidList.join(', ')}.` : '',
+        `Return a strict JSON array where every object has:`,
+        `- category: exact match from [${categories.join(', ')}]`,
+        `- question: clear trivia question`,
+        `- answer: concise canonical answer`,
+        `- aliases: array of accepted short/core names (e.g. for "Panama Canal" include "panama")`,
+        `- hint1: array of exactly 3 short HARD clues`,
+        `- hint2: array of exactly 2 clearer MEDIUM clues`,
+        `- hint3: array of exactly 1 EASY clue (e.g. starting letters)`,
+      ].filter(Boolean).join('\n');
+
+      const payload = {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                category: { type: 'STRING' },
+                question: { type: 'STRING' },
+                answer: { type: 'STRING' },
+                aliases: { type: 'ARRAY', items: { type: 'STRING' } },
+                hint1: { type: 'ARRAY', items: { type: 'STRING' } },
+                hint2: { type: 'ARRAY', items: { type: 'STRING' } },
+                hint3: { type: 'ARRAY', items: { type: 'STRING' } },
+              },
+              required: ['category', 'question', 'answer', 'aliases', 'hint1', 'hint2', 'hint3'],
+            },
+          },
+        },
+      };
+
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) throw new Error(`API HTTP ${response.status}`);
+      const data = await response.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) throw new Error('Empty API response');
+      const parsed = JSON.parse(text);
+      if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('Invalid JSON array');
+
+      return parsed.slice(0, totalCount).map((item, idx) => ({
+        id: `ai-${Date.now()}-${idx}`,
+        category: categories.includes(item.category) ? item.category : categories[0],
+        question: String(item.question || '').trim(),
+        answer: String(item.answer || '').trim(),
+        aliases: Array.isArray(item.aliases) ? item.aliases.map(String) : [String(item.answer || '')],
+        hints: {
+          1: Array.isArray(item.hint1) && item.hint1.length ? item.hint1.slice(0, 3).map(String) : ['No hard clue available.'],
+          2: Array.isArray(item.hint2) && item.hint2.length ? item.hint2.slice(0, 2).map(String) : ['No medium clue available.'],
+          3: Array.isArray(item.hint3) && item.hint3.length ? item.hint3.slice(0, 1).map(String) : [`Starts with ${String(item.answer || '').slice(0, 2)}...`],
+        },
+        source: 'ai',
+      }));
+    }
+
+    function getOfflineDeck(categories, totalCount, excludeAnswers = new Set()) {
+      const unseen = [];
+      const seen = [];
+
+      for (const q of shuffle(OFFLINE_BANK)) {
+        if (!categories.includes(q.category)) continue;
+        const normAns = normalizeText(q.answer, true);
+        if (excludeAnswers.has(normAns)) continue;
+        const alreadySeen = (state.seenHistory[q.category]?.answers || []).includes(normAns);
+        if (!alreadySeen) unseen.push({ ...q, source: 'offline' });
+        else seen.push({ ...q, source: 'offline' });
+      }
+
+      const deck = [...unseen];
+      if (deck.length < totalCount) {
+        for (const q of seen) {
+          if (deck.length >= totalCount) break;
+          if (!deck.some((d) => d.id === q.id)) deck.push(q);
+        }
+      }
+      if (deck.length < totalCount) {
+        for (const q of shuffle(OFFLINE_BANK)) {
+          if (deck.length >= totalCount) break;
+          if (!deck.some((d) => d.id === q.id)) deck.push({ ...q, source: 'offline' });
+        }
+      }
+      return deck.slice(0, totalCount);
+    }
+
+    /**
+     * App State
+     */
+    const savedSettings = loadSavedSettings();
+    const state = {
+      screen: 'setup', // 'setup' | 'loading' | 'play' | 'end'
+      apiKey: loadApiKey(),
+      seenHistory: loadSeenHistory(),
+      settings: {
+        player1Name: savedSettings?.player1Name || 'Player 1',
+        player2Name: savedSettings?.player2Name || 'Player 2',
+        questionsPerPlayer: Math.max(2, Math.min(10, parseInt(savedSettings?.questionsPerPlayer, 10) || 3)),
+        selectedCategories: Array.isArray(savedSettings?.selectedCategories) && savedSettings.selectedCategories.length
+          ? savedSettings.selectedCategories.filter((c) => CATEGORIES.includes(c))
+          : [...CATEGORIES],
+        tiebreakerEnabled: savedSettings?.tiebreakerEnabled !== false,
+      },
+      loadingMessage: '',
+      modeBadge: 'offline', // 'ai' | 'offline' | 'fallback'
+      match: null,
+      turnState: null,
+    };
+
+    function updateHeaderStatus() {
+      const dot = document.getElementById('api-dot');
+      const sub = document.getElementById('header-subtitle');
+      const hasKey = Boolean(state.apiKey);
+      if (dot) {
+        dot.className = hasKey ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-slate-600';
+        dot.title = hasKey ? 'Gemini API Key Active' : 'Offline Bank Mode';
+      }
+      if (sub) {
+        sub.textContent = hasKey ? '3-2-1 Hints • AI Mode Ready' : '3-2-1 Hints • 48 Offline Questions';
+      }
+    }
+
+    async function launchMatch({ isTiebreaker = false, existingScores = null, existingHistory = null } = {}) {
+      const totalCount = isTiebreaker ? 2 : state.settings.questionsPerPlayer * 2;
+      state.modeBadge = state.apiKey ? 'ai' : 'offline';
+
+      if (state.apiKey) {
+        state.screen = 'loading';
+        state.loadingMessage = isTiebreaker
+          ? 'Generating sudden-death tiebreaker...'
+          : `Generating ${totalCount} fresh AI questions...`;
+        render();
+      }
+
+      let deck = [];
+      if (state.apiKey) {
+        try {
+          deck = await fetchGeminiQuestions(state.apiKey, state.settings.selectedCategories, totalCount, isTiebreaker);
+          if (deck.length < totalCount) {
+            const used = new Set(deck.map((d) => normalizeText(d.answer, true)));
+            deck = [...deck, ...getOfflineDeck(state.settings.selectedCategories, totalCount - deck.length, used)];
+          }
+        } catch {
+          state.modeBadge = 'fallback';
+          deck = getOfflineDeck(state.settings.selectedCategories, totalCount);
+          showToast('API unavailable — switched to offline bank');
+        }
+      } else {
+        deck = getOfflineDeck(state.settings.selectedCategories, totalCount);
+      }
+
+      state.match = {
+        questions: deck,
+        currentIndex: 0,
+        scores: existingScores ? { ...existingScores } : { p1: 0, p2: 0 },
+        history: existingHistory ? [...existingHistory] : [],
+        isTiebreaker,
+        baseQuestionCount: existingHistory ? existingHistory.length : 0,
+      };
+      state.turnState = {
+        hintsUnlocked: 0,
+        feedback: null,
+        resolved: false,
+      };
+      state.screen = 'play';
+      render();
+    }
+
+    /**
+     * Rendering Views
+     */
+    function render() {
+      updateHeaderStatus();
+      const app = document.getElementById('app');
+      document.getElementById('btn-home').classList.toggle('hidden', state.screen === 'setup' || state.screen === 'loading');
+
+      if (state.screen === 'setup') {
+        app.innerHTML = renderSetup();
+        attachSetupListeners();
+      } else if (state.screen === 'loading') {
+        app.innerHTML = renderLoading();
+      } else if (state.screen === 'play') {
+        app.innerHTML = renderPlay();
+        attachPlayListeners();
+      } else {
+        app.innerHTML = renderEnd();
+        attachEndListeners();
+      }
+    }
+
+    function renderLoading() {
+      return `
+        <div class="rounded-3xl bg-slate-900/90 border border-slate-800 p-10 text-center shadow-2xl animate-fade-up mt-8">
+          <div class="w-12 h-12 mx-auto rounded-full border-4 border-slate-700 border-t-sky-400 animate-spin-slow"></div>
+          <h2 class="mt-5 text-lg font-bold text-white">${escapeHtml(state.loadingMessage)}</h2>
+          <p class="mt-1.5 text-sm text-slate-400">Calling Gemini API and filtering out seen questions...</p>
+        </div>
+      `;
+    }
+
+    function renderSetup() {
+      const { player1Name, player2Name, questionsPerPlayer, selectedCategories, tiebreakerEnabled } = state.settings;
+      const totalQuestions = questionsPerPlayer * 2;
+      const isValid = questionsPerPlayer >= 2 && questionsPerPlayer <= 10 && selectedCategories.length > 0;
+      const totalSeen = getTotalSeenCount();
+
+      return `
+        <div class="space-y-5 animate-fade-up pb-8">
+          <!-- Players -->
+          <section class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 shadow-xl">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Players</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="input-p1" class="block text-xs font-semibold text-sky-300 mb-1">Player 1</label>
+                <input id="input-p1" type="text" maxlength="20" value="${escapeHtml(player1Name)}" placeholder="Player 1" class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white text-base focus:outline-none focus:border-sky-400" />
+              </div>
+              <div>
+                <label for="input-p2" class="block text-xs font-semibold text-indigo-300 mb-1">Player 2</label>
+                <input id="input-p2" type="text" maxlength="20" value="${escapeHtml(player2Name)}" placeholder="Player 2" class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white text-base focus:outline-none focus:border-indigo-400" />
+              </div>
+            </div>
+          </section>
+
+          <!-- Questions per Player -->
+          <section class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Questions per player</h2>
+              <span class="px-3 py-1 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-300 font-bold text-xs sm:text-sm">
+                ${questionsPerPlayer} per player · ${totalQuestions} total questions
+              </span>
+            </div>
+            <div class="flex items-center gap-3">
+              <button id="btn-dec" type="button" class="w-12 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-white font-bold text-xl transition cursor-pointer shrink-0" ${questionsPerPlayer <= 2 ? 'disabled' : ''}>−</button>
+              <div class="flex-1 flex flex-col gap-1">
+                <input id="slider-count" type="range" min="2" max="10" value="${questionsPerPlayer}" class="duel-slider w-full" />
+                <div class="flex justify-between text-[11px] text-slate-500 px-0.5">
+                  <span>2</span><span>4</span><span>6</span><span>8</span><span>10</span>
+                </div>
+              </div>
+              <button id="btn-inc" type="button" class="w-12 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-white font-bold text-xl transition cursor-pointer shrink-0" ${questionsPerPlayer >= 10 ? 'disabled' : ''}>+</button>
+            </div>
+          </section>
+
+          <!-- Categories & Seen Questions Tracker -->
+          <section class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Categories</h2>
+                <p class="text-xs text-slate-400 mt-0.5">${selectedCategories.length} of ${CATEGORIES.length} active</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btn-select-all" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 cursor-pointer">Select All</button>
+                <button id="btn-clear-all" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">Clear</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              ${CATEGORIES.map((cat) => {
+                const active = selectedCategories.includes(cat);
+                const seen = getSeenCount(cat);
+                return `
+                  <button type="button" data-cat="${escapeHtml(cat)}" class="cat-btn flex items-center justify-between gap-2 p-3.5 rounded-xl border text-left transition cursor-pointer ${
+                    active
+                      ? 'bg-sky-500/12 border-sky-500/50 text-white'
+                      : 'bg-slate-950/60 border-slate-800 text-slate-400'
+                  }">
+                    <div class="min-w-0">
+                      <div class="text-sm font-semibold truncate">${escapeHtml(cat)}</div>
+                      <div class="text-[11px] text-slate-400 mt-0.5">${seen} played • 8 offline${state.apiKey ? ' + ∞ AI' : ''}</div>
+                    </div>
+                    <span class="w-6 h-6 rounded-lg flex items-center justify-center border shrink-0 ${
+                      active ? 'bg-sky-400 border-sky-400 text-slate-950' : 'border-slate-600'
+                    }">
+                      ${active ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
+                    </span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            ${selectedCategories.length === 0 ? '<p class="mt-2.5 text-xs text-rose-400 font-medium">Select at least one category to start.</p>' : ''}
+
+            <div class="mt-4 pt-3.5 border-t border-slate-800/80 flex items-center justify-between gap-3">
+              <div class="text-xs text-slate-400">
+                Seen History: <span class="font-bold text-white">${totalSeen}</span> played on device
+              </div>
+              <button id="btn-reset-history" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 transition cursor-pointer">
+                Reset History
+              </button>
+            </div>
+          </section>
+
+          <!-- Tiebreaker Toggle & Start Button -->
+          <section class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 shadow-xl space-y-4">
+            <label class="flex items-center justify-between gap-3 cursor-pointer">
+              <div>
+                <div class="text-sm font-semibold text-white">Sudden-Death Tiebreaker if tied</div>
+                <div class="text-xs text-slate-400">Auto-launches an extra round if scores are even.</div>
+              </div>
+              <input id="toggle-tiebreaker" type="checkbox" class="sr-only peer" ${tiebreakerEnabled ? 'checked' : ''} />
+              <div class="w-12 h-7 bg-slate-700 peer-checked:bg-sky-500 rounded-full relative transition after:content-[''] after:absolute after:top-1 after:left-1 after:w-5 after:h-5 after:bg-white after:rounded-full after:transition peer-checked:after:translate-x-5 shrink-0"></div>
+            </label>
+
+            <button
+              id="btn-start"
+              type="button"
+              ${!isValid ? 'disabled' : ''}
+              class="w-full py-4 px-5 rounded-2xl font-extrabold text-base bg-gradient-to-r from-sky-400 to-indigo-500 hover:from-sky-300 hover:to-indigo-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 shadow-lg shadow-sky-950/50 active:scale-[0.99] transition cursor-pointer"
+            >
+              Start Match (${totalQuestions} Questions)
+            </button>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderPlay() {
+      const { match, turnState, settings, modeBadge } = state;
+      const q = match.questions[match.currentIndex];
+      const turnPlayer = match.currentIndex % 2 === 0 ? 'p1' : 'p2';
+      const p1Name = escapeHtml(settings.player1Name || 'Player 1');
+      const p2Name = escapeHtml(settings.player2Name || 'Player 2');
+      const turnName = turnPlayer === 'p1' ? p1Name : p2Name;
+      const potentialPts = getPointsForHints(turnState.hintsUnlocked);
+
+      return `
+        <div class="space-y-4 sm:space-y-5 animate-fade-up pb-8">
+          <!-- Mode Pill -->
+          ${modeBadge === 'fallback' ? `
+            <div class="rounded-xl px-3.5 py-2 bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">
+              Offline fallback active — playing built-in questions.
+            </div>
+          ` : ''}
+
+          <!-- Scoreboard -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="rounded-2xl p-3.5 border transition ${
+              turnPlayer === 'p1' && !turnState.resolved
+                ? 'bg-sky-500/15 border-sky-400/60 shadow-lg shadow-sky-950/40'
+                : 'bg-slate-900/80 border-slate-800'
+            }">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-bold uppercase tracking-wider truncate ${turnPlayer === 'p1' ? 'text-sky-300' : 'text-slate-400'}">${p1Name}</span>
+                ${turnPlayer === 'p1' && !turnState.resolved ? '<span class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span>' : ''}
+              </div>
+              <div class="text-2xl sm:text-3xl font-extrabold text-white mt-0.5">${match.scores.p1}</div>
+            </div>
+
+            <div class="rounded-2xl p-3.5 border transition ${
+              turnPlayer === 'p2' && !turnState.resolved
+                ? 'bg-indigo-500/15 border-indigo-400/60 shadow-lg shadow-indigo-950/40'
+                : 'bg-slate-900/80 border-slate-800'
+            }">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-bold uppercase tracking-wider truncate ${turnPlayer === 'p2' ? 'text-indigo-300' : 'text-slate-400'}">${p2Name}</span>
+                ${turnPlayer === 'p2' && !turnState.resolved ? '<span class="w-2 h-2 rounded-full bg-indigo-400 shrink-0"></span>' : ''}
+              </div>
+              <div class="text-2xl sm:text-3xl font-extrabold text-white mt-0.5">${match.scores.p2}</div>
+            </div>
+          </div>
+
+          <!-- Progress Strip -->
+          <div class="flex items-center justify-between px-1 text-xs font-semibold text-slate-400">
+            <span>${match.isTiebreaker ? 'Sudden-Death Tiebreaker' : `Question ${match.currentIndex + 1} of ${match.questions.length}`}</span>
+            <span class="text-emerald-400">Worth ${potentialPts} pts</span>
+          </div>
+
+          <!-- Question Card -->
+          <section class="rounded-3xl bg-slate-900/95 border border-slate-800 p-5 sm:p-7 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-sky-300 border border-slate-700 truncate">${escapeHtml(q.category)}</span>
+              <span class="text-xs font-medium text-slate-400 shrink-0">${turnName}’s Turn</span>
+            </div>
+
+            <h2 class="text-lg sm:text-2xl font-bold text-white leading-snug">${escapeHtml(q.question)}</h2>
+
+            <!-- Escalating Hints -->
+            ${turnState.hintsUnlocked > 0 ? `
+              <div class="space-y-2.5">
+                ${[1, 2, 3].filter((t) => t <= turnState.hintsUnlocked).map((tier) => {
+                  const meta = tier === 1
+                    ? { label: 'Hint 1 • Hard', pts: '7 pts', border: 'border-sky-500/40', bg: 'bg-sky-500/10', badge: 'text-sky-300' }
+                    : tier === 2
+                    ? { label: 'Hint 2 • Medium', pts: '4 pts', border: 'border-amber-500/40', bg: 'bg-amber-500/10', badge: 'text-amber-300' }
+                    : { label: 'Hint 3 • Easy', pts: '2 pts', border: 'border-purple-500/40', bg: 'bg-purple-500/10', badge: 'text-purple-300' };
+                  return `
+                    <div class="rounded-2xl border ${meta.border} ${meta.bg} p-3.5 animate-fade-up">
+                      <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider ${meta.badge} mb-1.5">
+                        <span>${meta.label}</span>
+                        <span>${meta.pts}</span>
+                      </div>
+                      <ul class="list-disc list-inside space-y-1 text-sm text-slate-200">
+                        ${q.hints[tier].map((c) => `<li>${escapeHtml(c)}</li>`).join('')}
+                      </ul>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : `
+              <div class="rounded-2xl border border-dashed border-slate-800 bg-slate-950/50 p-3.5 text-xs sm:text-sm text-slate-400">
+                Try answering without hints for <strong class="text-emerald-400">10 pts</strong>, or unlock Hint 1 after a guess.
+              </div>
+            `}
+
+            <!-- Feedback -->
+            ${turnState.feedback ? `
+              <div class="rounded-2xl p-3.5 border text-sm font-semibold ${
+                turnState.feedback.type === 'correct'
+                  ? 'bg-emerald-500/12 border-emerald-500/40 text-emerald-200'
+                  : turnState.feedback.type === 'reveal'
+                  ? 'bg-slate-800 border-slate-700 text-slate-200'
+                  : 'bg-rose-500/12 border-rose-500/40 text-rose-200 animate-shake'
+              }">
+                ${escapeHtml(turnState.feedback.message)}
+              </div>
+            ` : ''}
+
+            <!-- Controls -->
+            ${!turnState.resolved ? `
+              <form id="form-guess" class="space-y-3">
+                <input
+                  id="input-guess"
+                  type="text"
+                  autocomplete="off"
+                  enterkeyhint="done"
+                  placeholder="Type ${turnName}’s answer..."
+                  class="w-full px-4 py-4 rounded-2xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 text-base"
+                />
+                <button type="submit" class="w-full py-4 rounded-2xl font-extrabold text-base bg-sky-400 hover:bg-sky-300 text-slate-950 active:scale-[0.99] transition cursor-pointer">
+                  Submit Guess
+                </button>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <button
+                    id="btn-hint"
+                    type="button"
+                    ${turnState.hintsUnlocked >= 3 ? 'disabled' : ''}
+                    class="py-3 px-3 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-amber-300 border border-slate-700 transition cursor-pointer"
+                  >
+                    ${turnState.hintsUnlocked < 3 ? `Show Hint ${turnState.hintsUnlocked + 1}` : 'All Hints Shown'}
+                  </button>
+                  <button
+                    id="btn-skip"
+                    type="button"
+                    class="py-3 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-300 hover:text-rose-300 bg-slate-950 border border-slate-800 hover:border-rose-500/30 transition cursor-pointer"
+                  >
+                    Skip / Reveal Answer
+                  </button>
+                </div>
+              </form>
+            ` : `
+              <button id="btn-next" type="button" class="w-full py-4 rounded-2xl font-extrabold text-base bg-gradient-to-r from-sky-400 to-indigo-500 hover:from-sky-300 hover:to-indigo-400 text-slate-950 shadow-lg active:scale-[0.99] transition cursor-pointer">
+                ${match.currentIndex + 1 < match.questions.length
+                  ? 'Next Question'
+                  : (match.scores.p1 === match.scores.p2 && settings.tiebreakerEnabled ? 'Start Tiebreaker Round' : 'View Final Recap')}
+              </button>
+            `}
+          </section>
+        </div>
+      `;
+    }
+
+    function renderEnd() {
+      const { scores, history } = state.match;
+      const p1Name = escapeHtml(state.settings.player1Name || 'Player 1');
+      const p2Name = escapeHtml(state.settings.player2Name || 'Player 2');
+      const winner = scores.p1 > scores.p2 ? `${p1Name} Wins!` : scores.p2 > scores.p1 ? `${p2Name} Wins!` : 'It’s a Draw!';
+
+      return `
+        <div class="space-y-5 animate-fade-up pb-8">
+          <section class="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/70 border border-slate-800 p-6 sm:p-8 text-center shadow-2xl">
+            <span class="inline-flex px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-300 border border-sky-500/30 mb-3">
+              Match Complete
+            </span>
+            <h2 class="text-3xl font-extrabold text-white">${winner}</h2>
+            <div class="mt-5 flex items-center justify-center gap-8">
+              <div>
+                <div class="text-xs uppercase tracking-wider text-slate-400">${p1Name}</div>
+                <div class="text-3xl font-extrabold text-sky-300">${scores.p1}</div>
+              </div>
+              <div class="text-slate-600 font-bold text-lg">vs</div>
+              <div>
+                <div class="text-xs uppercase tracking-wider text-slate-400">${p2Name}</div>
+                <div class="text-3xl font-extrabold text-indigo-300">${scores.p2}</div>
+              </div>
+            </div>
+
+            <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button id="btn-rematch" type="button" class="py-3.5 rounded-2xl font-extrabold bg-sky-400 hover:bg-sky-300 text-slate-950 transition cursor-pointer">
+                Play Again
+              </button>
+              <button id="btn-back-setup" type="button" class="py-3.5 rounded-2xl font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition cursor-pointer">
+                Change Settings
+              </button>
+            </div>
+          </section>
+
+          <section class="rounded-2xl bg-slate-900/90 border border-slate-800 overflow-hidden shadow-xl">
+            <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white uppercase tracking-wider">Match Recap</h3>
+              <span class="text-xs text-slate-400">${history.length} questions</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs sm:text-sm">
+                <thead class="bg-slate-950/70 text-slate-400 text-[11px] uppercase tracking-wider">
+                  <tr>
+                    <th class="py-3 px-3">Q#</th>
+                    <th class="py-3 px-3">Player</th>
+                    <th class="py-3 px-3">Category</th>
+                    <th class="py-3 px-3">Answer</th>
+                    <th class="py-3 px-3 text-center">Hints</th>
+                    <th class="py-3 px-3 text-right">Pts</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/80">
+                  ${history.map((row) => `
+                    <tr>
+                      <td class="py-3 px-3 font-semibold text-slate-400">${row.qNum}</td>
+                      <td class="py-3 px-3 font-semibold ${row.playerKey === 'p1' ? 'text-sky-300' : 'text-indigo-300'}">${escapeHtml(row.playerName)}</td>
+                      <td class="py-3 px-3 text-slate-400">${escapeHtml(row.category)}</td>
+                      <td class="py-3 px-3 text-white font-medium">${escapeHtml(row.answer)}</td>
+                      <td class="py-3 px-3 text-center text-slate-300">${row.hintsUsed}</td>
+                      <td class="py-3 px-3 text-right font-bold ${row.points > 0 ? 'text-emerald-400' : 'text-slate-500'}">${row.points}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    /**
+     * Event Wiring
+     */
+    function attachSetupListeners() {
+      document.getElementById('input-p1')?.addEventListener('input', (e) => {
+        state.settings.player1Name = e.target.value;
+        persistSettings();
+      });
+      document.getElementById('input-p2')?.addEventListener('input', (e) => {
+        state.settings.player2Name = e.target.value;
+        persistSettings();
+      });
+
+      const setCount = (val) => {
+        state.settings.questionsPerPlayer = Math.max(2, Math.min(10, parseInt(val, 10) || 2));
+        persistSettings();
+        render();
+      };
+      document.getElementById('btn-dec')?.addEventListener('click', () => setCount(state.settings.questionsPerPlayer - 1));
+      document.getElementById('btn-inc')?.addEventListener('click', () => setCount(state.settings.questionsPerPlayer + 1));
+      document.getElementById('slider-count')?.addEventListener('input', (e) => setCount(e.target.value));
+
+      document.querySelectorAll('.cat-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cat = btn.dataset.cat;
+          const idx = state.settings.selectedCategories.indexOf(cat);
+          if (idx >= 0) state.settings.selectedCategories.splice(idx, 1);
+          else state.settings.selectedCategories.push(cat);
+          persistSettings();
+          render();
+        });
+      });
+
+      document.getElementById('btn-select-all')?.addEventListener('click', () => {
+        state.settings.selectedCategories = [...CATEGORIES];
+        persistSettings();
+        render();
+      });
+      document.getElementById('btn-clear-all')?.addEventListener('click', () => {
+        state.settings.selectedCategories = [];
+        persistSettings();
+        render();
+      });
+      document.getElementById('toggle-tiebreaker')?.addEventListener('change', (e) => {
+        state.settings.tiebreakerEnabled = e.target.checked;
+        persistSettings();
+      });
+      document.getElementById('btn-reset-history')?.addEventListener('click', () => {
+        const modal = document.getElementById('reset-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+      document.getElementById('btn-start')?.addEventListener('click', () => {
+        if (state.settings.selectedCategories.length === 0) return;
+        state.settings.player1Name = (state.settings.player1Name || '').trim() || 'Player 1';
+        state.settings.player2Name = (state.settings.player2Name || '').trim() || 'Player 2';
+        persistSettings();
+        launchMatch();
+      });
+    }
+
+    function attachPlayListeners() {
+      const { match, turnState, settings } = state;
+      const q = match.questions[match.currentIndex];
+      const turnPlayer = match.currentIndex % 2 === 0 ? 'p1' : 'p2';
+      const playerName = turnPlayer === 'p1' ? settings.player1Name : settings.player2Name;
+      const qNum = match.baseQuestionCount + match.currentIndex + 1;
+
+      const input = document.getElementById('input-guess');
+      if (input && !turnState.resolved) input.focus();
+
+      document.getElementById('form-guess')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const guess = (input?.value || '').trim();
+        if (!guess) return;
+
+        if (isAnswerMatch(guess, q)) {
+          const pts = getPointsForHints(turnState.hintsUnlocked);
+          match.scores[turnPlayer] += pts;
+          turnState.resolved = true;
+          turnState.feedback = {
+            type: 'correct',
+            message: `Spot on! "${q.answer}" — +${pts} pts for ${playerName}.`,
+          };
+          markQuestionSeen(q);
+          match.history.push({
+            qNum,
+            playerKey: turnPlayer,
+            playerName,
+            category: q.category,
+            answer: q.answer,
+            hintsUsed: turnState.hintsUnlocked,
+            points: pts,
+          });
+          render();
+        } else {
+          if (turnState.hintsUnlocked < 3) {
+            turnState.hintsUnlocked += 1;
+            turnState.feedback = {
+              type: 'wrong',
+              message: `Not quite! Hint ${turnState.hintsUnlocked} unlocked.`,
+            };
+          } else {
+            turnState.feedback = {
+              type: 'wrong',
+              message: `Not quite! All 3 hints are already shown.`,
+            };
+          }
+          render();
+        }
+      });
+
+      document.getElementById('btn-hint')?.addEventListener('click', () => {
+        if (turnState.hintsUnlocked >= 3) return;
+        turnState.hintsUnlocked += 1;
+        turnState.feedback = null;
+        render();
+      });
+
+      document.getElementById('btn-skip')?.addEventListener('click', () => {
+        turnState.resolved = true;
+        turnState.feedback = {
+          type: 'reveal',
+          message: `Answer: ${q.answer} (0 pts)`,
+        };
+        markQuestionSeen(q);
+        match.history.push({
+          qNum,
+          playerKey: turnPlayer,
+          playerName,
+          category: q.category,
+          answer: q.answer,
+          hintsUsed: turnState.hintsUnlocked,
+          points: 0,
+        });
+        render();
+      });
+
+      document.getElementById('btn-next')?.addEventListener('click', () => {
+        if (match.currentIndex + 1 < match.questions.length) {
+          match.currentIndex += 1;
+          state.turnState = { hintsUnlocked: 0, feedback: null, resolved: false };
+          render();
+        } else if (match.scores.p1 === match.scores.p2 && settings.tiebreakerEnabled) {
+          launchMatch({
+            isTiebreaker: true,
+            existingScores: match.scores,
+            existingHistory: match.history,
+          });
+        } else {
+          state.screen = 'end';
+          render();
+        }
+      });
+    }
+
+    function attachEndListeners() {
+      document.getElementById('btn-rematch')?.addEventListener('click', () => launchMatch());
+      document.getElementById('btn-back-setup')?.addEventListener('click', () => {
+        state.screen = 'setup';
+        render();
+      });
+    }
+
+    /**
+     * Settings Drawer & Modals Wiring
+     */
+    function refreshSettingsBanner() {
+      const banner = document.getElementById('settings-status-banner');
+      if (!banner) return;
+      if (state.apiKey) {
+        banner.className = 'p-3 rounded-xl border text-xs font-medium flex items-center gap-2 bg-emerald-500/10 border-emerald-500/30 text-emerald-300';
+        banner.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span><span>AI Mode Active — using your Gemini API key for fresh non-repeating questions.</span>';
+      } else {
+        banner.className = 'p-3 rounded-xl border text-xs font-medium flex items-center gap-2 bg-slate-950/70 border-slate-800 text-slate-300';
+        banner.innerHTML = '<span class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span><span>Offline Mode — using the 48 built-in trivia questions.</span>';
+      }
+    }
+
+    document.getElementById('btn-settings')?.addEventListener('click', () => {
+      document.getElementById('input-api-key').value = state.apiKey;
+      refreshSettingsBanner();
+      const modal = document.getElementById('settings-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    });
+    document.getElementById('btn-close-settings')?.addEventListener('click', () => {
+      const modal = document.getElementById('settings-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+    document.getElementById('btn-toggle-key-vis')?.addEventListener('click', (e) => {
+      const input = document.getElementById('input-api-key');
+      if (input.type === 'password') {
+        input.type = 'text';
+        e.target.textContent = 'Hide';
+      } else {
+        input.type = 'password';
+        e.target.textContent = 'Show';
+      }
+    });
+    document.getElementById('btn-save-key')?.addEventListener('click', () => {
+      const val = document.getElementById('input-api-key').value.trim();
+      state.apiKey = val;
+      saveApiKey(val);
+      refreshSettingsBanner();
+      render();
+      showToast(val ? 'Gemini API key saved locally' : 'Switched to offline mode');
+      const modal = document.getElementById('settings-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+    document.getElementById('btn-clear-key')?.addEventListener('click', () => {
+      state.apiKey = '';
+      saveApiKey('');
+      document.getElementById('input-api-key').value = '';
+      refreshSettingsBanner();
+      render();
+      showToast('API key cleared — offline mode active');
+    });
+
+    document.getElementById('btn-rules')?.addEventListener('click', () => {
+      const m = document.getElementById('rules-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    });
+    document.getElementById('btn-close-rules')?.addEventListener('click', () => {
+      const m = document.getElementById('rules-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    });
+    document.getElementById('btn-home')?.addEventListener('click', () => {
+      state.screen = 'setup';
+      render();
+    });
+    document.getElementById('btn-cancel-reset')?.addEventListener('click', () => {
+      const m = document.getElementById('reset-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    });
+    document.getElementById('btn-confirm-reset')?.addEventListener('click', () => {
+      try {
+        localStorage.removeItem(SEEN_STORAGE_KEY);
+      } catch {}
+      state.seenHistory = loadSeenHistory();
+      const m = document.getElementById('reset-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      showToast('Seen history cleared');
+      render();
+    });
+
+    // Boot app
+    render();
+  </script>
+</body>
+</html>
